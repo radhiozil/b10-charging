@@ -121,6 +121,7 @@
         <p>Track, store, and analyze your charging sessions across all devices</p>
         <div id="userBar" class="user-bar hidden">
             <span><span id="syncDot" class="sync-dot"></span><span id="userEmail"></span></span>
+            <button type="button" id="syncWidgetBtn" class="link-btn">Sync widget</button>
             <button type="button" id="signOutBtn" class="link-btn">Sign out</button>
             <button type="button" id="installBtn" class="link-btn hidden">Install app</button>
         </div>
@@ -2019,6 +2020,36 @@
     $('calcStart').addEventListener('input', () => { calcStartTouched = true; runCalc(); });
     $('cycleSel').addEventListener('change', (e) => { cycleChoice = e.target.value; renderCycles(); });
     $('applyMeasuredBtn').addEventListener('click', applyMeasured);
+
+    // Sync monthly, TNB bill cycle, and lifetime totals to the Android home-screen widget
+    function syncWidget() {
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+        const mLabel = `${MON[now.getMonth()].toUpperCase()} ${String(now.getFullYear()).slice(2)}`;
+        const mAgg = agg(slices.filter(r => r.date && r.date.substring(0, 7) === ym));
+
+        const curCycle = cycleKey(dayStr(now));
+        const cInfo = cycleInfo(curCycle);
+        const cLabel = `TNB ${cInfo.start.getDate()} ${MON[cInfo.start.getMonth()].toUpperCase()} - ${cInfo.end.getDate()} ${MON[cInfo.end.getMonth()].toUpperCase()}`;
+        const isHome = (r) => CAT[r.type] && CAT[r.type].kind === 'home';
+        const cAgg = agg(slices.filter(r => cycleKey(r.date) === curCycle && isHome(r)));
+
+        const lifeAgg = agg(slices);
+
+        const qs = new URLSearchParams({
+            mLabel,
+            mKwh: mAgg.kwh.toFixed(1),
+            mCost: mAgg.cost.toFixed(2),
+            mSess: String(mAgg.n),
+            cLabel,
+            cKwh: cAgg.kwh.toFixed(1),
+            cCost: cAgg.cost.toFixed(2),
+            cSess: String(cAgg.n),
+            lifeKwh: lifeAgg.kwh.toFixed(1)
+        });
+        window.location.href = `b10log://sync?${qs.toString()}`;
+    }
+    $('syncWidgetBtn').addEventListener('click', syncWidget);
 
     // Installable app (PWA)
     window.addEventListener('beforeinstallprompt', (e) => {
