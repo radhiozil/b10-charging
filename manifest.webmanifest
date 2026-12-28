@@ -1,6 +1,6 @@
 {
-  "name": "EV Charging Log",
-  "short_name": "EV Log",
+  "name": "B10 EV Log",
+  "short_name": "B10 Log",
   "description": "Track and analyse your EV charging sessions",
   "start_url": "./",
   "scope": "./",

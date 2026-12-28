@@ -1,4 +1,4 @@
-const CACHE_NAME = 'b10-charging-light-v2';
+const CACHE_NAME = 'b10-charging-light-v3';
 const APP_SHELL = [
   './',
   './index.html',
