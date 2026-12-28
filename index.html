@@ -688,6 +688,100 @@
             margin-bottom: 0.85rem;
         }
 
+        /* Receipt Scanner UI */
+        .scan-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            background: var(--surface-mint);
+            border: 1px solid #a7f3d0;
+            color: var(--accent-green-dark);
+            border-radius: 999px;
+            padding: 0.42rem 0.82rem;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s, transform 0.1s;
+            user-select: none;
+        }
+        .scan-btn:active { transform: scale(0.97); }
+        .scan-btn:disabled { opacity: 0.55; cursor: wait; }
+        .scan-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+        .scan-setup {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            border-radius: 12px;
+            padding: 0.65rem 0.85rem;
+            font-size: 0.78rem;
+            line-height: 1.4;
+            margin-bottom: 0.85rem;
+        }
+        .scan-strip {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            background: var(--surface-mint);
+            border: 1px solid #a7f3d0;
+            border-radius: 13px;
+            padding: 0.6rem 0.75rem;
+            margin-bottom: 0.85rem;
+        }
+        .scan-strip.warn { background: #fffbeb; border-color: #fde68a; }
+        .scan-strip.err { background: #fef2f2; border-color: #fecaca; }
+        .scan-thumb {
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #e2e8f0;
+            flex-shrink: 0;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+        }
+        .scan-info { flex: 1; min-width: 0; }
+        .scan-title-row { display: flex; align-items: center; gap: 0.4rem; }
+        .scan-title { font-size: 0.82rem; font-weight: 800; color: var(--text-main); }
+        .scan-detail { font-size: 0.74rem; color: var(--text-sub); margin-top: 0.12rem; line-height: 1.35; }
+        .scan-strip.warn .scan-detail { color: #92400e; }
+        .scan-strip.err .scan-detail { color: #b91c1c; }
+        .scan-dismiss {
+            background: transparent;
+            border: none;
+            color: var(--text-sub);
+            font-size: 1.25rem;
+            line-height: 1;
+            padding: 0.2rem 0.35rem;
+            cursor: pointer;
+        }
+        .scan-spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid #a7f3d0;
+            border-top-color: var(--accent-green);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .field-filled { animation: fillPulse 1.1s ease-out; }
+        @keyframes fillPulse {
+            0% { box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.35); border-color: var(--accent-green); }
+            100% { box-shadow: none; }
+        }
+        .key-input-row { display: flex; gap: 0.5rem; align-items: center; }
+        .key-input-row input { flex: 1; min-width: 0; }
+        .account-badge.pending {
+            color: #92400e;
+            background: #fef3c7;
+            border-color: #fde68a;
+        }
+
         @media (max-width: 600px) {
             .form-grid { grid-template-columns: 1fr; }
             .outside-fields { grid-template-columns: 1fr; }
@@ -782,7 +876,32 @@
             <div class="card">
                 <div class="card-header">
                     <div class="card-title" id="formTitle">Log Charging Session</div>
+                    <button type="button" id="scanReceiptBtn" class="scan-btn" title="Auto-fill from a charging receipt screenshot">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                        <span>Scan Receipt</span>
+                    </button>
+                    <input type="file" id="receiptFile" accept="image/*" class="hidden">
                 </div>
+
+                <div id="scanSetupNotice" class="scan-setup hidden">
+                    <div>
+                        <strong>One-time setup:</strong> Add your free Gemini API key in Settings to auto-fill from receipt screenshots.
+                    </div>
+                    <button type="button" id="openGeminiSetupBtn" class="link-btn" style="white-space: nowrap;">Set up key</button>
+                </div>
+
+                <div id="scanStrip" class="scan-strip hidden">
+                    <img id="scanThumb" class="scan-thumb" alt="Receipt preview">
+                    <div class="scan-info">
+                        <div class="scan-title-row">
+                            <span id="scanSpinner" class="scan-spinner hidden" aria-hidden="true"></span>
+                            <span id="scanTitle" class="scan-title">Reading receipt...</span>
+                        </div>
+                        <div id="scanDetail" class="scan-detail"></div>
+                    </div>
+                    <button type="button" id="scanDismissBtn" class="scan-dismiss" aria-label="Dismiss">&times;</button>
+                </div>
+
                 <div id="editBanner" class="edit-banner hidden">Editing an existing record. Changes replace the original.</div>
                 <form id="logForm" class="form-stack">
                     <div class="form-row-2">
@@ -822,11 +941,11 @@
                     <div class="form-row-2">
                         <div class="form-group">
                             <label for="entryKwh">Energy (kWh)</label>
-                            <input type="number" id="entryKwh" step="0.01" min="0.1" inputmode="decimal" placeholder="25.5" required>
+                            <input type="number" id="entryKwh" step="any" min="0.01" inputmode="decimal" placeholder="25.5" required>
                         </div>
                         <div class="form-group">
                             <label for="entryRate">Rate (RM/kWh)</label>
-                            <input type="number" id="entryRate" step="0.01" min="0" inputmode="decimal" required>
+                            <input type="number" id="entryRate" step="any" min="0" inputmode="decimal" required>
                         </div>
                     </div>
 
@@ -1161,6 +1280,33 @@
                 <button type="button" id="installBtn" class="btn btn-secondary hidden">Install web app</button>
                 <button type="button" id="signOutBtn" class="btn btn-danger-outline">Sign out</button>
             </div>
+            <div class="card" id="geminiSettingsCard">
+                <div class="card-header" style="margin-bottom: 0.35rem;">
+                    <div class="card-title">AI Receipt Scanner</div>
+                    <span id="geminiStatusBadge" class="account-badge pending">Not set</span>
+                </div>
+                <p>Auto-fill sessions from charging screenshots (Home wallbox, JomCharge Infineon, ChargEV, ChargeSini, Gentari, etc.). Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color: var(--accent-green); font-weight: 700;">aistudio.google.com/apikey</a>. Saved privately to your account.</p>
+                <div class="form-stack" style="margin-top: 0.85rem;">
+                    <div class="form-group">
+                        <label for="geminiKey">Gemini API key</label>
+                        <div class="key-input-row">
+                            <input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off" spellcheck="false">
+                            <button type="button" id="toggleKeyVisBtn" class="link-btn">Show</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="geminiModel">Vision model</label>
+                        <select id="geminiModel">
+                            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Recommended)</option>
+                            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row-2" style="margin-top: 0.85rem;">
+                    <button type="button" id="saveGeminiBtn" class="btn" style="margin-top: 0;">Save key</button>
+                    <button type="button" id="testGeminiBtn" class="btn btn-secondary" style="margin-top: 0;">Test key</button>
+                </div>
+            </div>
             <div class="card">
                 <div class="card-title">Default rates (RM / kWh)</div>
                 <p>These fill in the Rate field when you pick a charger type. You can still change the rate on each entry.</p>
@@ -1390,13 +1536,16 @@
             prefs = snap.exists() && snap.data() ? { rates: {}, ...snap.data() } : { rates: {} };
             if (!prefs.rates) prefs.rates = {};
             renderRatesForm();
+            if (typeof syncGeminiSettingsUI === 'function') syncGeminiSettingsUI();
             renderAllViews();
-            if (!editingId) applyTypeUI(true);
+            if (!editingId && !receiptFilled) applyTypeUI(true);
             if (!calcTouched) calcApplyType(); else runCalc();
+            if (typeof checkSharedReceipt === 'function') checkSharedReceipt();
         }, (err) => console.error(err));
     }
 
     /* ---------- Form ---------- */
+    let receiptFilled = false;
     function buildTypeSelect() {
         $('chargerType').innerHTML = CATS.map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.label)}</option>`).join('');
     }
@@ -1446,6 +1595,7 @@
 
     function cancelEdit() {
         editingId = null;
+        if (typeof clearScanStrip === 'function') clearScanStrip();
         $('formTitle').textContent = 'Log Charging Session';
         $('saveBtn').textContent = 'Save Session \u2192';
         $('editBanner').classList.add('hidden');
@@ -2816,6 +2966,468 @@
             navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW registration failed', e));
         });
     }
+
+    /* ---------- AI Receipt Scanner (Gemini Vision) ---------- */
+    const GEMINI_LS_KEY = 'b10_gemini_key';
+    const GEMINI_LS_MODEL = 'b10_gemini_model';
+    const SHARE_CACHE = 'b10-shared-receipt';
+    const SHARE_KEY = './__shared_receipt__';
+    let scanThumbUrl = null;
+    let sharedChecked = false;
+
+    function getGeminiKey() {
+        const fromPrefs = (prefs && prefs.geminiKey) ? String(prefs.geminiKey).trim() : '';
+        if (fromPrefs) return fromPrefs;
+        try { return (localStorage.getItem(GEMINI_LS_KEY) || '').trim(); } catch (e) { return ''; }
+    }
+    function getGeminiModel() {
+        const fromPrefs = (prefs && prefs.geminiModel) ? String(prefs.geminiModel).trim() : '';
+        if (fromPrefs) return fromPrefs;
+        try { return (localStorage.getItem(GEMINI_LS_MODEL) || 'gemini-2.5-flash').trim(); } catch (e) { return 'gemini-2.5-flash'; }
+    }
+
+    function syncGeminiSettingsUI() {
+        const keyInput = $('geminiKey');
+        const modelSel = $('geminiModel');
+        if (!keyInput || !modelSel) return;
+        const active = document.activeElement;
+        if (active !== keyInput) keyInput.value = getGeminiKey();
+        if (active !== modelSel) modelSel.value = getGeminiModel();
+        const badge = $('geminiStatusBadge');
+        if (badge) {
+            const hasKey = Boolean(getGeminiKey());
+            badge.textContent = hasKey ? 'Ready' : 'Not set';
+            badge.classList.toggle('pending', !hasKey);
+        }
+    }
+
+    async function saveGeminiSettings() {
+        const key = $('geminiKey').value.trim();
+        const model = $('geminiModel').value || 'gemini-2.5-flash';
+        try {
+            if (key) localStorage.setItem(GEMINI_LS_KEY, key);
+            else localStorage.removeItem(GEMINI_LS_KEY);
+            localStorage.setItem(GEMINI_LS_MODEL, model);
+        } catch (e) {}
+        if (auth.currentUser) {
+            try {
+                await setDoc(prefsRef(), { geminiKey: key, geminiModel: model }, { merge: true });
+            } catch (err) {
+                console.error(err);
+                toast('Saved on this device (cloud sync failed).');
+                syncGeminiSettingsUI();
+                return;
+            }
+        }
+        $('scanSetupNotice').classList.add('hidden');
+        syncGeminiSettingsUI();
+        toast(key ? 'Gemini API key saved.' : 'Gemini API key cleared.');
+    }
+
+    async function testGeminiKey() {
+        const key = $('geminiKey').value.trim() || getGeminiKey();
+        const model = $('geminiModel').value || getGeminiModel();
+        if (!key) { toast('Paste your Gemini API key first.'); return; }
+        const btn = $('testGeminiBtn');
+        btn.disabled = true;
+        btn.textContent = 'Testing...';
+        try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: 'Reply with OK' }] }],
+                    generationConfig: { maxOutputTokens: 8 }
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = (data.error && data.error.message) || `HTTP ${res.status}`;
+                toast('Key test failed: ' + msg);
+            } else {
+                toast('Gemini key works! Ready to scan receipts.');
+            }
+        } catch (err) {
+            toast('Network error testing key.');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Test key';
+        }
+    }
+
+    function clearScanStrip() {
+        receiptFilled = false;
+        $('scanStrip').classList.add('hidden');
+        $('scanStrip').classList.remove('warn', 'err');
+        $('scanSetupNotice').classList.add('hidden');
+        if (scanThumbUrl) {
+            URL.revokeObjectURL(scanThumbUrl);
+            scanThumbUrl = null;
+        }
+        $('scanThumb').removeAttribute('src');
+        $('receiptFile').value = '';
+    }
+
+    function showScanStrip({ state, title, detail, thumbUrl }) {
+        const strip = $('scanStrip');
+        strip.classList.remove('hidden', 'warn', 'err');
+        if (state === 'warn') strip.classList.add('warn');
+        if (state === 'err') strip.classList.add('err');
+        $('scanSpinner').classList.toggle('hidden', state !== 'loading');
+        $('scanTitle').textContent = title || '';
+        $('scanDetail').textContent = detail || '';
+        if (thumbUrl) {
+            if (scanThumbUrl && scanThumbUrl !== thumbUrl) URL.revokeObjectURL(scanThumbUrl);
+            scanThumbUrl = thumbUrl;
+            $('scanThumb').src = thumbUrl;
+        }
+    }
+
+    function compressReceiptImage(file, maxDim = 1400, quality = 0.85) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            const url = URL.createObjectURL(file);
+            img.onload = () => {
+                URL.revokeObjectURL(url);
+                let w = img.naturalWidth || img.width;
+                let h = img.naturalHeight || img.height;
+                if (Math.max(w, h) > maxDim) {
+                    const scale = maxDim / Math.max(w, h);
+                    w = Math.round(w * scale);
+                    h = Math.round(h * scale);
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                reject(new Error('Could not read the selected image.'));
+            };
+            img.src = url;
+        });
+    }
+
+    function addMinutesToTime(hhmm, mins) {
+        if (!/^\d{2}:\d{2}$/.test(hhmm) || !(mins > 0)) return null;
+        const [h, m] = hhmm.split(':').map(Number);
+        const total = ((h * 60 + m + Math.round(mins)) % 1440 + 1440) % 1440;
+        return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+    }
+
+    function buildReceiptPrompt() {
+        return [
+            'You are an expert EV charging receipt parser for Malaysia (currency RM / MYR).',
+            'Extract session data from this charging receipt or app history screenshot.',
+            'Return ONLY a valid JSON object with these exact keys (use null if a field is NOT clearly visible; never guess):',
+            '{',
+            '  "date": "YYYY-MM-DD or null",',
+            '  "startTime": "HH:MM (24-hour) or null",',
+            '  "endTime": "HH:MM (24-hour) or null",',
+            '  "durationMinutes": number or null,',
+            '  "kwh": number or null,',
+            '  "totalRm": number or null,',
+            '  "rateRm": number or null,',
+            '  "chargerPowerKw": number or null,',
+            '  "portType": "CCS2" | "CHAdeMO" | "Type 2" | "AC" | "DC" | null,',
+            '  "cpo": string or null,',
+            '  "location": string or null,',
+            '  "chargerCategory": "home_wallbox" | "home_granny" | "office_ac" | "outside_dc" | "outside_ac",',
+            '  "socBefore": integer 0-100 or null,',
+            '  "socAfter": integer 0-100 or null,',
+            '  "odometer": integer or null',
+            '}',
+            'Classification & Malaysia app rules:',
+            '- home_wallbox: Minimal white history card showing "Gun A" or "Gun B", red KWH number on the right, and no public CPO or station name.',
+            '- office_ac: JomCharge / charger card or receipt mentioning "Infineon" (e.g. "Infineon Technologies, Melaka"). Set cpo="JomCharge".',
+            '- outside_dc: Public DC fast charger (CCS2, CHAdeMO, chargerPowerKw >= 25, or kwh / (durationMinutes/60) > 22).',
+            '- outside_ac: Public AC charger (Type 2, <= 22 kW, not home and not Infineon).',
+            '- Known CPO names (use exact spelling when matched): ' + CPO_LIST.join(', ') + '.',
+            '- Visual CPO cues: "#CHARGESINI..." -> "Charge Sini"; purple chargEV logo/operator -> "ChargEV"; orange bolt icon OR orange RM pill with "CHARGING SUMMARY" and orange kW/(%) SOC chart -> "JomCharge".',
+            '- Dates: receipts may show DD-MM-YYYY (e.g. 24-12-2026) or "26 Dec 2026" or YYYY-MM-DD. Always convert to YYYY-MM-DD.',
+            '- Times: convert AM/PM to 24-hour HH:MM (e.g. 8:52 PM -> 20:52, 05:49 AM -> 05:49). If only a date and duration are shown (no clock time), return startTime: null.',
+            '- If a "(%) SOC" charging graph is visible, read approximate integer socBefore (start of black SOC line) and socAfter (end of black SOC line), and chargerPowerKw from the orange kW line plateau.'
+        ].join('\n');
+    }
+
+    async function callGeminiVision(base64, mimeType, apiKey) {
+        const preferred = getGeminiModel();
+        const models = preferred === 'gemini-2.5-flash'
+            ? ['gemini-2.5-flash', 'gemini-2.0-flash']
+            : [preferred, 'gemini-2.5-flash'];
+
+        let lastErr = null;
+        for (const model of models) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [
+                            { text: buildReceiptPrompt() },
+                            { inline_data: { mime_type: mimeType, data: base64 } }
+                        ]
+                    }],
+                    generationConfig: {
+                        temperature: 0.1,
+                        responseMimeType: 'application/json'
+                    }
+                })
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = (payload.error && payload.error.message) || `HTTP ${res.status}`;
+                lastErr = new Error(msg);
+                if (res.status === 404 || /not found|unsupported/i.test(msg)) continue;
+                throw lastErr;
+            }
+            const text = payload?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+            if (!text) throw new Error('Empty response from Gemini.');
+            const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+            return JSON.parse(cleaned);
+        }
+        throw lastErr || new Error('Gemini request failed.');
+    }
+
+    function flashFilled(ids) {
+        ids.forEach((id) => {
+            const el = $(id);
+            if (!el) return;
+            el.classList.remove('field-filled');
+            void el.offsetWidth;
+            el.classList.add('field-filled');
+        });
+    }
+
+    function applyReceiptData(raw) {
+        const d = raw || {};
+        const warnings = [];
+        const filled = [];
+        const loc = String(d.location || '').trim();
+        const kwh = numOrNull(d.kwh);
+        const totalRm = numOrNull(d.totalRm);
+        const rateRm = numOrNull(d.rateRm);
+        const durMins = numOrNull(d.durationMinutes);
+        const powerKw = numOrNull(d.chargerPowerKw);
+        const port = String(d.portType || '').toUpperCase();
+
+        // 1. Deterministic charger category mapping
+        let typeKey = CATS[0].key;
+        const avgKw = (kwh > 0 && durMins > 0) ? (kwh / (durMins / 60)) : null;
+        if (/infineon/i.test(loc) || d.chargerCategory === 'office_ac') {
+            typeKey = 'Office AC (11kW)';
+        } else if (d.chargerCategory === 'home_wallbox') {
+            typeKey = 'Home Wallbox (7.0kW)';
+        } else if (d.chargerCategory === 'home_granny') {
+            typeKey = 'Home Portable (3.7kW)';
+        } else {
+            const isDc = d.chargerCategory === 'outside_dc' ||
+                port.includes('CCS') || port.includes('CHADEMO') || port === 'DC' ||
+                (powerKw !== null && powerKw >= 25) ||
+                (avgKw !== null && avgKw > 22);
+            typeKey = isDc ? 'DC Fast Charger' : 'Public AC Charger';
+        }
+
+        if (editingId !== null) cancelEdit();
+        receiptFilled = true;
+
+        $('chargerType').value = CAT[typeKey] ? typeKey : CATS[0].key;
+        applyTypeUI(true);
+        filled.push('chargerType');
+
+        // 2. Date & Start/End time
+        if (typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date.trim())) {
+            $('entryDate').value = d.date.trim();
+            filled.push('entryDate');
+        } else {
+            warnings.push('Date not found');
+        }
+
+        const startOk = typeof d.startTime === 'string' && /^\d{2}:\d{2}$/.test(d.startTime.trim());
+        if (startOk) {
+            $('entryTime').value = d.startTime.trim();
+            filled.push('entryTime');
+        } else {
+            warnings.push('Start time not shown');
+        }
+
+        let endTime = (typeof d.endTime === 'string' && /^\d{2}:\d{2}$/.test(d.endTime.trim())) ? d.endTime.trim() : null;
+        if (!endTime && startOk && durMins > 0) {
+            endTime = addMinutesToTime(d.startTime.trim(), durMins);
+        }
+        $('entryEnd').value = endTime || '';
+        if (endTime) filled.push('entryEnd');
+
+        // 3. Outside CPO & Charger kW
+        const cat = CAT[$('chargerType').value];
+        if (cat && cat.kind === 'outside') {
+            const cpoName = normalizeCpo(d.cpo || '');
+            const sel = $('cpoSelect');
+            if (cpoName && cpoName !== '-' && cpoName !== 'Unspecified') {
+                if ([...sel.options].some(o => o.value === cpoName)) {
+                    sel.value = cpoName;
+                    $('cpoOther').value = '';
+                } else {
+                    sel.value = '__other';
+                    $('cpoOther').value = cpoName;
+                }
+                filled.push('cpoSelect');
+            } else {
+                warnings.push('Choose CPO / provider');
+            }
+            toggleOther();
+            if (powerKw !== null && powerKw > 0) {
+                $('chargerPower').value = Math.round(powerKw);
+                filled.push('chargerPower');
+            }
+        }
+
+        // 4. Energy (kWh) & Exact Rate (RM/kWh)
+        if (kwh !== null && kwh > 0) {
+            $('entryKwh').value = Number(kwh.toFixed(3));
+            filled.push('entryKwh');
+        } else {
+            warnings.push('Energy (kWh) not found');
+        }
+
+        if (totalRm !== null && totalRm > 0 && kwh !== null && kwh > 0) {
+            const exact = totalRm / kwh;
+            const r2 = Number(exact.toFixed(2));
+            const use2 = Math.abs(kwh * r2 - totalRm) < 0.006;
+            $('entryRate').value = use2 ? r2.toFixed(2) : exact.toFixed(4);
+            filled.push('entryRate');
+        } else if (rateRm !== null && rateRm >= 0) {
+            $('entryRate').value = rateRm.toFixed(2);
+            filled.push('entryRate');
+        } else {
+            warnings.push('Cost not on receipt — verify rate');
+        }
+
+        // 5. Optional fields (Odometer, Battery %)
+        const odo = numOrNull(d.odometer);
+        const sb = numOrNull(d.socBefore);
+        const sa = numOrNull(d.socAfter);
+        $('entryOdo').value = (odo !== null && odo > 0) ? Math.round(odo) : '';
+        $('entrySocBefore').value = (sb !== null && sb >= 0 && sb <= 100) ? Math.round(sb) : '';
+        $('entrySocAfter').value = (sa !== null && sa >= 0 && sa <= 100) ? Math.round(sa) : '';
+        const hasOptional = Boolean(endTime || (odo > 0) || sb !== null || sa !== null);
+        if ($('optionalDetails')) $('optionalDetails').open = hasOptional;
+
+        updateTotal();
+        updateSocHint();
+        updateSplitHint();
+        flashFilled(filled);
+
+        const label = cat.kind === 'outside'
+            ? (normalizeCpo(d.cpo) !== '-' ? normalizeCpo(d.cpo) : cat.label)
+            : cat.label;
+        const summaryParts = [];
+        if (kwh > 0) summaryParts.push(`${num(kwh, 2)} kWh`);
+        if (totalRm > 0) summaryParts.push(money(totalRm));
+        if (sb !== null && sa !== null) summaryParts.push(`${Math.round(sb)}% \u2192 ${Math.round(sa)}%`);
+        const baseDetail = summaryParts.length ? `${summaryParts.join(' \u00b7 ')} \u2014 review & tap Save` : 'Review details & tap Save';
+
+        showScanStrip({
+            state: warnings.length ? 'warn' : 'ok',
+            title: `Filled: ${label}`,
+            detail: warnings.length ? `${warnings.join(' \u00b7 ')}` : baseDetail
+        });
+    }
+
+    async function scanReceiptFile(file) {
+        if (!file) return;
+        const apiKey = getGeminiKey();
+        if (!apiKey) {
+            $('scanSetupNotice').classList.remove('hidden');
+            toast('Add your free Gemini API key in Settings first.');
+            return;
+        }
+        $('scanSetupNotice').classList.add('hidden');
+        const thumbUrl = URL.createObjectURL(file);
+        showScanStrip({
+            state: 'loading',
+            title: 'Reading receipt...',
+            detail: 'Extracting date, energy, rate & charger info',
+            thumbUrl
+        });
+        $('scanReceiptBtn').disabled = true;
+        try {
+            const { base64, mimeType } = await compressReceiptImage(file);
+            const parsed = await callGeminiVision(base64, mimeType, apiKey);
+            applyReceiptData(parsed);
+        } catch (err) {
+            console.error(err);
+            showScanStrip({
+                state: 'err',
+                title: 'Could not read receipt',
+                detail: err && err.message ? err.message : 'Try another screenshot or check your Gemini API key.'
+            });
+        } finally {
+            $('scanReceiptBtn').disabled = false;
+            $('receiptFile').value = '';
+        }
+    }
+
+    async function checkSharedReceipt() {
+        if (sharedChecked) return;
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('shared') !== '1') return;
+        sharedChecked = true;
+        try {
+            params.delete('shared');
+            const qs = params.toString();
+            history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : ''));
+        } catch (e) {}
+        if (!('caches' in window)) return;
+        try {
+            const cache = await caches.open(SHARE_CACHE);
+            const res = await cache.match(SHARE_KEY);
+            if (!res) return;
+            const blob = await res.blob();
+            await cache.delete(SHARE_KEY);
+            showTab('tab1');
+            scanReceiptFile(blob);
+        } catch (err) {
+            console.warn('Failed to consume shared receipt', err);
+        }
+    }
+
+    $('scanReceiptBtn').addEventListener('click', () => {
+        if (!getGeminiKey()) {
+            $('scanSetupNotice').classList.remove('hidden');
+            return;
+        }
+        $('receiptFile').click();
+    });
+    $('receiptFile').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) scanReceiptFile(f);
+    });
+    $('scanDismissBtn').addEventListener('click', clearScanStrip);
+    $('openGeminiSetupBtn').addEventListener('click', () => {
+        showTab('tab4');
+        setTimeout(() => {
+            const card = $('geminiSettingsCard');
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if ($('geminiKey')) $('geminiKey').focus();
+        }, 120);
+    });
+    $('toggleKeyVisBtn').addEventListener('click', () => {
+        const inp = $('geminiKey');
+        const showing = inp.type === 'text';
+        inp.type = showing ? 'password' : 'text';
+        $('toggleKeyVisBtn').textContent = showing ? 'Show' : 'Hide';
+    });
+    $('saveGeminiBtn').addEventListener('click', saveGeminiSettings);
+    $('testGeminiBtn').addEventListener('click', testGeminiKey);
+    syncGeminiSettingsUI();
 </script>
 
 </body>
