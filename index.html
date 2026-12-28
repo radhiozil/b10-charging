@@ -659,9 +659,10 @@
             transform: translateX(-50%);
             background: #0f172a;
             color: #ffffff;
-            padding: 0.7rem 1.15rem;
-            border-radius: 999px;
+            padding: 0.72rem 1.1rem;
+            border-radius: 16px;
             font-size: 0.83rem;
+            line-height: 1.4;
             font-weight: 600;
             opacity: 0;
             pointer-events: none;
@@ -1297,8 +1298,10 @@
                     <div class="form-group">
                         <label for="geminiModel">Vision model</label>
                         <select id="geminiModel">
-                            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Recommended)</option>
-                            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Recommended)</option>
+                            <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                            <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+                            <option value="gemini-helium">Gemini Helium</option>
                         </select>
                     </div>
                 </div>
@@ -2980,10 +2983,19 @@
         if (fromPrefs) return fromPrefs;
         try { return (localStorage.getItem(GEMINI_LS_KEY) || '').trim(); } catch (e) { return ''; }
     }
+    const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+    const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-helium'];
+    const GEMINI_RETIRED = new Set(['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']);
+
+    function normalizeGeminiModel(m) {
+        const s = String(m || '').trim();
+        if (!s || GEMINI_RETIRED.has(s)) return GEMINI_DEFAULT_MODEL;
+        return s;
+    }
     function getGeminiModel() {
         const fromPrefs = (prefs && prefs.geminiModel) ? String(prefs.geminiModel).trim() : '';
-        if (fromPrefs) return fromPrefs;
-        try { return (localStorage.getItem(GEMINI_LS_MODEL) || 'gemini-2.5-flash').trim(); } catch (e) { return 'gemini-2.5-flash'; }
+        if (fromPrefs) return normalizeGeminiModel(fromPrefs);
+        try { return normalizeGeminiModel(localStorage.getItem(GEMINI_LS_MODEL)); } catch (e) { return GEMINI_DEFAULT_MODEL; }
     }
 
     function syncGeminiSettingsUI() {
@@ -3003,7 +3015,7 @@
 
     async function saveGeminiSettings() {
         const key = $('geminiKey').value.trim();
-        const model = $('geminiModel').value || 'gemini-2.5-flash';
+        const model = normalizeGeminiModel($('geminiModel').value);
         try {
             if (key) localStorage.setItem(GEMINI_LS_KEY, key);
             else localStorage.removeItem(GEMINI_LS_KEY);
@@ -3026,27 +3038,34 @@
 
     async function testGeminiKey() {
         const key = $('geminiKey').value.trim() || getGeminiKey();
-        const model = $('geminiModel').value || getGeminiModel();
+        const selected = normalizeGeminiModel($('geminiModel').value || getGeminiModel());
         if (!key) { toast('Paste your Gemini API key first.'); return; }
         const btn = $('testGeminiBtn');
         btn.disabled = true;
         btn.textContent = 'Testing...';
         try {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: 'Reply with OK' }] }],
-                    generationConfig: { maxOutputTokens: 8 }
-                })
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                const msg = (data.error && data.error.message) || `HTTP ${res.status}`;
-                toast('Key test failed: ' + msg);
-            } else {
-                toast('Gemini key works! Ready to scan receipts.');
+            const models = [...new Set([selected, ...GEMINI_FALLBACK_MODELS])];
+            let lastMsg = '';
+            for (const model of models) {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: 'Reply with OK' }] }],
+                        generationConfig: { maxOutputTokens: 8 }
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    if (model !== $('geminiModel').value) $('geminiModel').value = model;
+                    toast(`Key works! (${model})`);
+                    return;
+                }
+                lastMsg = (data.error && data.error.message) || `HTTP ${res.status}`;
+                if (res.status === 404 || /not found|unsupported|no longer available|deprecated/i.test(lastMsg)) continue;
+                break;
             }
+            toast('Key test failed: ' + lastMsg);
         } catch (err) {
             toast('Network error testing key.');
         } finally {
@@ -3158,9 +3177,7 @@
 
     async function callGeminiVision(base64, mimeType, apiKey) {
         const preferred = getGeminiModel();
-        const models = preferred === 'gemini-2.5-flash'
-            ? ['gemini-2.5-flash', 'gemini-2.0-flash']
-            : [preferred, 'gemini-2.5-flash'];
+        const models = [...new Set([preferred, ...GEMINI_FALLBACK_MODELS])];
 
         let lastErr = null;
         for (const model of models) {
@@ -3176,7 +3193,6 @@
                         ]
                     }],
                     generationConfig: {
-                        temperature: 0.1,
                         responseMimeType: 'application/json'
                     }
                 })
@@ -3185,7 +3201,7 @@
             if (!res.ok) {
                 const msg = (payload.error && payload.error.message) || `HTTP ${res.status}`;
                 lastErr = new Error(msg);
-                if (res.status === 404 || /not found|unsupported/i.test(msg)) continue;
+                if (res.status === 404 || /not found|unsupported|no longer available|deprecated/i.test(msg)) continue;
                 throw lastErr;
             }
             const text = payload?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
