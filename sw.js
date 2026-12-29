@@ -1,4 +1,4 @@
-const CACHE_NAME = 'b10-charging-light-v7';
+const CACHE_NAME = 'b10-charging-light-v8';
 const SHARE_CACHE = 'b10-shared-receipt';
 const SHARE_KEY = './__shared_receipt__';
 

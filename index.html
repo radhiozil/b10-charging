@@ -782,6 +782,34 @@
             background: #fef3c7;
             border-color: #fde68a;
         }
+        .odo-quick-panel {
+            background: var(--surface-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 0.85rem;
+            margin-bottom: 0.9rem;
+        }
+        .odo-log-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.38rem 0.6rem;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 9px;
+            font-size: 0.8rem;
+            margin-top: 0.35rem;
+        }
+        .odo-del-btn {
+            background: transparent;
+            border: none;
+            color: var(--danger-red);
+            font-size: 1.15rem;
+            line-height: 1;
+            padding: 0.1rem 0.35rem;
+            cursor: pointer;
+            font-weight: 700;
+        }
 
         @media (max-width: 600px) {
             .form-grid { grid-template-columns: 1fr; }
@@ -952,31 +980,34 @@
 
                     <details id="optionalDetails" class="optional-drawer">
                         <summary>
-                            <span>Optional: End time, Odometer, Battery %</span>
+                            <span>Optional: Odometer, End time</span>
                             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                         </summary>
                         <div class="optional-body">
+                            <div class="form-group">
+                                <label for="entryOdo">Odometer (km)</label>
+                                <input type="number" id="entryOdo" step="1" min="0" inputmode="numeric" placeholder="e.g. 10540">
+                                <div class="hint" id="odoHint" style="margin-top: 0;"></div>
+                            </div>
                             <div class="form-group">
                                 <label for="entryEnd">Charging finished at (time)</label>
                                 <input type="time" id="entryEnd">
                                 <div class="hint" id="splitHint" style="margin-top: 0;"></div>
                             </div>
-                            <div class="form-group">
-                                <label for="entryOdo">Odometer (km)</label>
-                                <input type="number" id="entryOdo" step="1" min="0" inputmode="numeric" placeholder="e.g. 24500">
-                                <div class="hint" id="odoHint" style="margin-top: 0;"></div>
-                            </div>
-                            <div class="form-row-2">
-                                <div class="form-group">
-                                    <label for="entrySocBefore">Battery before (%)</label>
-                                    <input type="number" id="entrySocBefore" step="1" min="0" max="100" inputmode="numeric" placeholder="e.g. 20">
+                            <div style="border-top: 1px dashed var(--border-color); padding-top: 0.7rem;">
+                                <div class="hint" style="margin: 0 0 0.5rem;">Battery % (optional &mdash; not required for RM/km or kWh/100km)</div>
+                                <div class="form-row-2">
+                                    <div class="form-group">
+                                        <label for="entrySocBefore">Battery before (%)</label>
+                                        <input type="number" id="entrySocBefore" step="1" min="0" max="100" inputmode="numeric" placeholder="e.g. 20">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="entrySocAfter">Battery after (%)</label>
+                                        <input type="number" id="entrySocAfter" step="1" min="0" max="100" inputmode="numeric" placeholder="e.g. 90">
+                                    </div>
                                 </div>
-                                <div class="form-group">
-                                    <label for="entrySocAfter">Battery after (%)</label>
-                                    <input type="number" id="entrySocAfter" step="1" min="0" max="100" inputmode="numeric" placeholder="e.g. 90">
-                                </div>
+                                <div class="hint" id="socHint" style="margin-top: 0.35rem;"></div>
                             </div>
-                            <div class="hint" id="socHint" style="margin-top: 0;"></div>
                         </div>
                     </details>
 
@@ -1071,8 +1102,8 @@
                         <span class="kpi-label">Efficiency</span>
                         <svg class="kpi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg>
                     </div>
-                    <div class="kpi-value" id="dashEff">-</div>
-                    <div class="kpi-sub">kWh / 100 km</div>
+                    <div class="kpi-value" id="dashEff" style="font-size: 1.05rem;">-</div>
+                    <div class="kpi-sub green" id="dashEffSub" style="font-weight:700;">kWh/100km &middot; RM/km</div>
                 </div>
             </div>
 
@@ -1092,6 +1123,50 @@
                 </div>
                 <div class="chart-container">
                     <canvas id="monthlyChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Efficiency &amp; petrol comparison</div>
+                    <button type="button" id="toggleQuickOdoBtn" class="scan-btn" title="Log just an odometer reading (weekly or monthly)">+ Log Odometer</button>
+                </div>
+
+                <div id="quickOdoPanel" class="odo-quick-panel hidden">
+                    <div class="hint" id="quickOdoHint" style="margin: 0 0 0.55rem;"></div>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="quickOdoDate">Date</label>
+                            <input type="date" id="quickOdoDate">
+                        </div>
+                        <div class="form-group">
+                            <label for="quickOdoVal">Odometer (km)</label>
+                            <input type="number" id="quickOdoVal" step="1" min="0" inputmode="numeric" placeholder="e.g. 10540">
+                        </div>
+                    </div>
+                    <div class="form-row-2" style="margin-top: 0.65rem;">
+                        <button type="button" id="saveQuickOdoBtn" class="btn" style="margin-top: 0; padding: 0.68rem;">Save Odometer</button>
+                        <button type="button" id="scanOdoBtn" class="btn btn-secondary" style="margin-top: 0; padding: 0.68rem;">Scan ODO Photo</button>
+                        <input type="file" id="odoPhotoFile" accept="image/*" class="hidden">
+                    </div>
+                    <div id="odoLogList" style="margin-top: 0.65rem;"></div>
+                </div>
+
+                <div class="tiles">
+                    <div class="tile"><div class="t-label">Cost per km</div><div class="t-value green" id="eRmKm">-</div><div class="t-sub">wall-to-wheel RM/km</div></div>
+                    <div class="tile"><div class="t-label">Energy use</div><div class="t-value" id="eKwh100">-</div><div class="t-sub">kWh / 100 km</div></div>
+                    <div class="tile"><div class="t-label">Distance</div><div class="t-value" id="eKm">-</div><div class="t-sub">from odometer</div></div>
+                    <div class="tile"><div class="t-label">Range per kWh</div><div class="t-value" id="eKmKwh">-</div><div class="t-sub">km / kWh</div></div>
+                    <div class="tile"><div class="t-label">Petrol would cost</div><div class="t-value orange" id="ePetrolCost">-</div><div class="t-sub" id="ePetrolSub">&nbsp;</div></div>
+                    <div class="tile"><div class="t-label">You saved</div><div class="t-value green" id="eSaved">-</div><div class="t-sub" id="eSavedSub">&nbsp;</div></div>
+                </div>
+                <p id="ePetrol"></p>
+                <div class="chart-container" style="height: 220px; margin-top: 1rem;"><canvas id="effChart"></canvas></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Month</th><th>km</th><th>kWh/100km</th><th>RM/km</th><th>Petrol</th><th>Saved</th></tr></thead>
+                        <tbody id="effTableBody"></tbody>
+                    </table>
                 </div>
             </div>
 
@@ -1122,44 +1197,29 @@
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-title" style="margin-bottom: 0.9rem;">Efficiency &amp; petrol comparison</div>
-                <div class="tiles">
-                    <div class="tile"><div class="t-label">Distance</div><div class="t-value" id="eKm">-</div><div class="t-sub">from odometer readings</div></div>
-                    <div class="tile"><div class="t-label">Energy use</div><div class="t-value" id="eKwh100">-</div><div class="t-sub">kWh / 100 km</div></div>
-                    <div class="tile"><div class="t-label">Cost per km</div><div class="t-value green" id="eRmKm">-</div><div class="t-sub">charging cost</div></div>
-                    <div class="tile"><div class="t-label">Range per kWh</div><div class="t-value" id="eKmKwh">-</div><div class="t-sub">km / kWh</div></div>
-                    <div class="tile"><div class="t-label">Petrol would cost</div><div class="t-value orange" id="ePetrolCost">-</div><div class="t-sub" id="ePetrolSub">&nbsp;</div></div>
-                    <div class="tile"><div class="t-label">You saved</div><div class="t-value green" id="eSaved">-</div><div class="t-sub" id="eSavedSub">&nbsp;</div></div>
+            <details class="card-details">
+                <summary>
+                    <span>Battery &amp; charging losses (optional) <span class="hint" id="periodLabel4" style="font-weight:500;"></span></span>
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="card-details-body">
+                    <div class="tiles">
+                        <div class="tile"><div class="t-label">Avg charge / session</div><div class="t-value" id="bAvg">-</div><div class="t-sub" id="bAvgSub">&nbsp;</div></div>
+                        <div class="tile"><div class="t-label">Cost per 10%</div><div class="t-value green" id="bCost10">-</div><div class="t-sub">of battery</div></div>
+                        <div class="tile"><div class="t-label">Charging efficiency</div><div class="t-value" id="bEff">-</div><div class="t-sub" id="bEffSub">&nbsp;</div></div>
+                        <div class="tile"><div class="t-label">Energy lost</div><div class="t-value orange" id="bLoss">-</div><div class="t-sub" id="bLossSub">&nbsp;</div></div>
+                        <div class="tile"><div class="t-label">Real consumption</div><div class="t-value" id="bReal">-</div><div class="t-sub">kWh/100 km from battery</div></div>
+                        <div class="tile"><div class="t-label">Billed consumption</div><div class="t-value" id="bBilled">-</div><div class="t-sub">kWh/100 km from the wall</div></div>
+                    </div>
+                    <p id="batteryText"></p>
+                    <div class="table-wrap" style="margin-top: 0.75rem;">
+                        <table>
+                            <thead><tr><th>Charger type</th><th>Measured</th><th>Sessions</th><th>Using</th></tr></thead>
+                            <tbody id="effTypeBody"></tbody>
+                        </table>
+                    </div>
                 </div>
-                <p id="ePetrol"></p>
-                <div class="chart-container" style="height: 220px; margin-top: 1rem;"><canvas id="effChart"></canvas></div>
-                <div class="table-wrap">
-                    <table>
-                        <thead><tr><th>Month</th><th>km</th><th>kWh/100km</th><th>RM/km</th><th>Petrol</th><th>Saved</th></tr></thead>
-                        <tbody id="effTableBody"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-title">Battery &amp; charging efficiency <span class="hint" id="periodLabel4"></span></div>
-                <div class="tiles" style="margin-top: 0.9rem;">
-                    <div class="tile"><div class="t-label">Avg charge / session</div><div class="t-value" id="bAvg">-</div><div class="t-sub" id="bAvgSub">&nbsp;</div></div>
-                    <div class="tile"><div class="t-label">Cost per 10%</div><div class="t-value green" id="bCost10">-</div><div class="t-sub">of battery</div></div>
-                    <div class="tile"><div class="t-label">Charging efficiency</div><div class="t-value" id="bEff">-</div><div class="t-sub" id="bEffSub">&nbsp;</div></div>
-                    <div class="tile"><div class="t-label">Energy lost</div><div class="t-value orange" id="bLoss">-</div><div class="t-sub" id="bLossSub">&nbsp;</div></div>
-                    <div class="tile"><div class="t-label">Real consumption</div><div class="t-value" id="bReal">-</div><div class="t-sub">kWh/100 km from battery</div></div>
-                    <div class="tile"><div class="t-label">Billed consumption</div><div class="t-value" id="bBilled">-</div><div class="t-sub">kWh/100 km from the wall</div></div>
-                </div>
-                <p id="batteryText"></p>
-                <div class="table-wrap" style="margin-top: 0.75rem;">
-                    <table>
-                        <thead><tr><th>Charger type</th><th>Measured</th><th>Sessions</th><th>Using</th></tr></thead>
-                        <tbody id="effTypeBody"></tbody>
-                    </table>
-                </div>
-            </div>
+            </details>
 
             <div class="card">
                 <div class="card-title" style="margin-bottom: 0.9rem;">Monthly Breakdown</div>
@@ -2307,74 +2367,144 @@
             `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || String(a.id).localeCompare(String(b.id)));
     }
 
-    // Distance between consecutive odometer readings; energy/cost = everything charged after the earlier reading up to the later one.
+    function allOdometerPoints() {
+        const pts = [];
+        records.forEach(r => {
+            const odo = Number(r.odometer);
+            if (odo > 0 && r.date) {
+                pts.push({ id: String(r.id), date: r.date, time: r.time || '00:00', odometer: odo, source: 'record' });
+            }
+        });
+        const standalone = Array.isArray(prefs && prefs.odoLogs) ? prefs.odoLogs : [];
+        standalone.forEach(x => {
+            const odo = Number(x.odometer);
+            if (odo > 0 && x.date) {
+                pts.push({ id: 'odo_' + String(x.id), date: x.date, time: x.time || '23:59', odometer: odo, source: 'standalone' });
+            }
+        });
+        pts.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || a.odometer - b.odometer);
+        // Deduplicate exact same date + odometer reading
+        const dedup = [];
+        pts.forEach(p => {
+            const prev = dedup[dedup.length - 1];
+            if (prev && prev.date === p.date && prev.odometer === p.odometer) return;
+            dedup.push(p);
+        });
+        return dedup;
+    }
+
+    // Distance between consecutive odometer readings (from sessions + standalone check-ins),
+    // pro-rated across months by kWh charged in that interval so monthly RM/km, kWh/100km & petrol caps stay accurate.
     function effByMonth() {
-        const sorted = chronological();
-        const idx = [];
-        sorted.forEach((r, i) => { if (Number(r.odometer) > 0) idx.push(i); });
+        const pts = allOdometerPoints();
         const byMonth = {};
-        for (let k = 1; k < idx.length; k++) {
-            const ia = idx[k - 1], ib = idx[k];
-            const km = Number(sorted[ib].odometer) - Number(sorted[ia].odometer);
+        for (let k = 1; k < pts.length; k++) {
+            const a = pts[k - 1], b = pts[k];
+            const km = b.odometer - a.odometer;
             if (!(km > 0)) continue;
-            let kwh = 0, cost = 0;
-            for (let i = ia + 1; i <= ib; i++) { kwh += sorted[i].kwh || 0; cost += sorted[i].total || 0; }
-            const m = (sorted[ib].date || '').substring(0, 7);
-            const x = byMonth[m] = byMonth[m] || { km: 0, kwh: 0, cost: 0 };
-            x.km += km; x.kwh += kwh; x.cost += cost;
+            const keyA = `${a.date} ${a.time}`;
+            const keyB = `${b.date} ${b.time}`;
+            const inSpan = slices.filter(s => {
+                const sk = `${s.date} ${s.time || '00:00'}`;
+                return sk > keyA && sk <= keyB;
+            });
+            const spanKwh = inSpan.reduce((sum, s) => sum + (s.kwh || 0), 0);
+            if (!(spanKwh > 0)) continue;
+
+            const monthMap = {};
+            inSpan.forEach(s => {
+                const m = (s.date || '').substring(0, 7);
+                if (!m) return;
+                const mm = monthMap[m] = monthMap[m] || { kwh: 0, cost: 0 };
+                mm.kwh += s.kwh || 0;
+                mm.cost += s.total || 0;
+            });
+            Object.entries(monthMap).forEach(([m, v]) => {
+                const x = byMonth[m] = byMonth[m] || { km: 0, kwh: 0, cost: 0 };
+                x.km += km * (v.kwh / spanKwh);
+                x.kwh += v.kwh;
+                x.cost += v.cost;
+            });
         }
         return byMonth;
     }
 
     function previousOdometer(entry) {
         const key = `${entry.date} ${entry.time}`;
-        const cands = chronological().filter(r => Number(r.odometer) > 0 && String(r.id) !== String(entry.id) && `${r.date} ${r.time}` <= key);
+        const cands = allOdometerPoints().filter(p => p.id !== String(entry.id) && `${p.date} ${p.time}` <= key);
         return cands.length ? cands[cands.length - 1] : null;
     }
 
     function updateOdoHint() {
-        const withOdo = chronological().filter(r => Number(r.odometer) > 0);
+        const pts = allOdometerPoints();
         const el = $('odoHint');
-        if (!withOdo.length) { el.textContent = 'Add it on every charge to see efficiency and petrol savings.'; return; }
-        const l = withOdo[withOdo.length - 1];
-        el.textContent = `Last reading: ${Number(l.odometer).toLocaleString()} km (${l.date})`;
+        const qHint = $('quickOdoHint');
+        const msg = pts.length
+            ? `Last reading: ${Number(pts[pts.length - 1].odometer).toLocaleString()} km (${pts[pts.length - 1].date})`
+            : 'Enter your odometer occasionally (weekly or monthly) to track RM/km and kWh/100km.';
+        if (el) el.textContent = msg;
+        if (qHint) qHint.textContent = msg;
     }
 
     function renderEfficiency() {
+        updateOdoHint();
+        if (typeof renderOdoLogList === 'function') renderOdoLogList();
         const byM = effByMonth();
         const months = Object.keys(byM).sort();
+        const allMeasuredKm = months.reduce((a, m) => a + byM[m].km, 0);
+        const allMeasuredKwh = months.reduce((a, m) => a + byM[m].kwh, 0);
+        const avgKwhPerKm = (allMeasuredKm > 0 && allMeasuredKwh > 0) ? (allMeasuredKwh / allMeasuredKm) : null;
+
         const sel = period === 'all' ? months : months.filter(m => m === period);
         const tot = { km: 0, kwh: 0, cost: 0 };
         let petrolCost = 0, litres = 0;
+        let isEstimated = false;
+
         sel.forEach(m => {
             tot.km += byM[m].km; tot.kwh += byM[m].kwh; tot.cost += byM[m].cost;
             const p = petrolCostFor(byM[m].km);
             petrolCost += p.cost; litres += p.litres;
         });
 
-        const set = (id, v) => { $(id).textContent = v; };
+        // If a specific month has charging sessions but no fresh odometer check-in yet, estimate using historical efficiency
+        if (tot.km === 0 && period !== 'all' && avgKwhPerKm) {
+            const pAgg = agg(periodSlices());
+            if (pAgg.kwh > 0) {
+                tot.kwh = pAgg.kwh;
+                tot.cost = pAgg.cost;
+                tot.km = pAgg.kwh / avgKwhPerKm;
+                const p = petrolCostFor(tot.km);
+                petrolCost = p.cost;
+                litres = p.litres;
+                isEstimated = true;
+            }
+        }
+
+        const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
         if (tot.km > 0 && tot.kwh > 0) {
             const c = petrolCfg();
             const saved = petrolCost - tot.cost;
-            set('eKm', `${Math.round(tot.km).toLocaleString()} km`);
-            set('eKwh100', num(tot.kwh / tot.km * 100, 1));
-            set('eRmKm', 'RM ' + num(tot.cost / tot.km, 3));
+            const kwh100 = num(tot.kwh / tot.km * 100, 1);
+            const rmKm = 'RM ' + num(tot.cost / tot.km, 3);
+            set('eKm', `${Math.round(tot.km).toLocaleString()} km${isEstimated ? ' (est.)' : ''}`);
+            set('eKwh100', kwh100);
+            set('eRmKm', rmKm);
             set('eKmKwh', num(tot.km / tot.kwh, 2));
             set('ePetrolCost', money(petrolCost));
             set('ePetrolSub', `${num(litres, 0)} L at ${num(c.cons, 1)} L/100 km`);
             set('eSaved', money(saved));
-            set('eSavedSub', petrolCost > 0 ? `${(saved / petrolCost * 100).toFixed(0)}% cheaper than petrol` : ' ');
+            set('eSavedSub', petrolCost > 0 ? `${(saved / petrolCost * 100).toFixed(0)}% cheaper than petrol` : '\u00a0');
             set('dashSaved', money(saved));
-            set('dashSavedSub', petrolCost > 0 ? `${(saved / petrolCost * 100).toFixed(0)}% cheaper` : 'vs petrol car');
-            set('dashEff', num(tot.kwh / tot.km * 100, 1));
-            $('ePetrol').innerHTML = `Over ${Math.round(tot.km).toLocaleString()} km, a petrol car using ${num(c.cons, 1)} L/100 km would burn about ${num(litres, 0)} L. ` +
+            set('dashSavedSub', petrolCost > 0 ? `${(saved / petrolCost * 100).toFixed(0)}% cheaper${isEstimated ? ' (est.)' : ''}` : 'vs petrol car');
+            set('dashEff', `${kwh100} kWh/100km`);
+            set('dashEffSub', `${rmKm} / km${isEstimated ? ' (est.)' : ''}`);
+            $('ePetrol').innerHTML = `Over ${Math.round(tot.km).toLocaleString()} km${isEstimated ? ' (estimated from your historical ' + kwh100 + ' kWh/100km — tap + Log Odometer for exact)' : ''}, a petrol car using ${num(c.cons, 1)} L/100 km would burn about ${num(litres, 0)} L. ` +
                 `At RM ${num(c.sub)}/L up to ${c.cap} L each month and RM ${num(c.market)}/L after that, it would cost <b>${money(petrolCost)}</b>. ` +
-                `Charging cost you <b>${money(tot.cost)}</b>, so you saved <b class="green">${money(saved)}</b>. ` +
-                `<span class="hint">Estimate: it assumes the energy you charge between two odometer readings is what the car used.</span>`;
+                `Your EV charging cost was <b>${money(tot.cost)}</b> (<b>${rmKm}/km</b>), saving <b class="green">${money(saved)}</b>.`;
         } else {
             ['eKm', 'eKwh100', 'eRmKm', 'eKmKwh', 'ePetrolCost', 'eSaved', 'dashSaved', 'dashEff'].forEach(id => set(id, '-'));
-            set('ePetrolSub', ' '); set('eSavedSub', ' '); set('dashSavedSub', 'add odometer logs');
-            $('ePetrol').textContent = 'Add the odometer reading to at least two charging records to see efficiency and petrol savings. Use Edit on older records to add readings.';
+            set('ePetrolSub', '\u00a0'); set('eSavedSub', '\u00a0'); set('dashSavedSub', 'log 2 odometer readings'); set('dashEffSub', 'kWh/100km · RM/km');
+            $('ePetrol').textContent = 'Log at least two odometer readings (tap + Log Odometer above, weekly or monthly) to automatically calculate RM/km, kWh/100km, and petrol savings — no battery % needed.';
         }
 
         const tbody = $('effTableBody');
@@ -3671,6 +3801,154 @@
     $('saveGeminiBtn').addEventListener('click', saveGeminiSettings);
     $('testGeminiBtn').addEventListener('click', testGeminiKey);
     syncGeminiSettingsUI();
+
+    /* ---------- Quick Odometer Check-In (Standalone) ---------- */
+    function resetQuickOdoDate() {
+        const inp = $('quickOdoDate');
+        if (inp && !inp.value) inp.value = dayStr(new Date());
+    }
+
+    function renderOdoLogList() {
+        const wrap = $('odoLogList');
+        if (!wrap) return;
+        const logs = Array.isArray(prefs && prefs.odoLogs) ? [...prefs.odoLogs] : [];
+        logs.sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`));
+        if (!logs.length) {
+            wrap.innerHTML = '';
+            return;
+        }
+        wrap.innerHTML = '<div class="hint" style="margin-bottom:0.35rem;">Recent check-ins:</div>' +
+            logs.slice(0, 5).map(x => `
+                <div class="odo-log-item">
+                    <span><b>${Number(x.odometer).toLocaleString()} km</b> <span class="hint" style="margin:0;">&middot; ${escapeHtml(x.date)}</span></span>
+                    <button type="button" class="odo-del-btn" data-odoid="${escapeHtml(String(x.id))}" title="Delete reading">&times;</button>
+                </div>
+            `).join('');
+        wrap.querySelectorAll('.odo-del-btn').forEach(btn => {
+            btn.addEventListener('click', () => deleteQuickOdo(btn.getAttribute('data-odoid')));
+        });
+    }
+
+    async function saveQuickOdo() {
+        const date = ($('quickOdoDate').value || dayStr(new Date())).trim();
+        const odo = parseFloat($('quickOdoVal').value);
+        if (!(odo > 0)) { toast('Enter a valid odometer reading (km).'); return; }
+        const pts = allOdometerPoints();
+        const prev = [...pts].reverse().find(p => `${p.date} ${p.time}` <= `${date} 23:59`);
+        if (prev && odo < prev.odometer &&
+            !confirm(`This reading (${Math.round(odo).toLocaleString()} km) is lower than ${prev.odometer.toLocaleString()} km on ${prev.date}. Save anyway?`)) return;
+
+        const now = new Date();
+        const time = date === dayStr(now) ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : '23:59';
+        const existing = Array.isArray(prefs && prefs.odoLogs) ? [...prefs.odoLogs] : [];
+        existing.push({ id: String(Date.now()), date, time, odometer: Math.round(odo) });
+
+        $('saveQuickOdoBtn').disabled = true;
+        try {
+            await setDoc(prefsRef(), { odoLogs: existing }, { merge: true });
+            $('quickOdoVal').value = '';
+            $('quickOdoPanel').classList.add('hidden');
+            toast(`Odometer saved (${Math.round(odo).toLocaleString()} km).`);
+        } catch (err) {
+            console.error(err);
+            toast('Save failed: ' + (err.code || err.message));
+        } finally {
+            $('saveQuickOdoBtn').disabled = false;
+        }
+    }
+
+    async function deleteQuickOdo(id) {
+        if (!confirm('Remove this odometer check-in?')) return;
+        const next = (Array.isArray(prefs && prefs.odoLogs) ? prefs.odoLogs : []).filter(x => String(x.id) !== String(id));
+        try {
+            await setDoc(prefsRef(), { odoLogs: next }, { merge: true });
+            toast('Odometer reading removed.');
+        } catch (err) {
+            console.error(err);
+            toast('Delete failed: ' + (err.code || err.message));
+        }
+    }
+
+    async function scanOdoImage(file) {
+        if (!file) return;
+        const btn = $('scanOdoBtn');
+        btn.disabled = true;
+        toast('Reading odometer...');
+        try {
+            let odo = null;
+            const engine = getScanEngine();
+            const apiKey = getGeminiKey();
+            if ((engine === 'gemini' || engine === 'auto') && apiKey) {
+                try {
+                    const { base64, mimeType } = await compressReceiptImage(file, 1200, 0.85);
+                    const preferred = getGeminiModel();
+                    const models = [...new Set([preferred, ...GEMINI_FALLBACK_MODELS])];
+                    for (const model of models) {
+                        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{
+                                    parts: [
+                                        { text: 'Extract the vehicle total odometer reading in km from this EV app screenshot or dashboard photo. Ignore remaining range or trip distance if total odometer is shown. Return ONLY JSON: {"odometer": integer or null}' },
+                                        { inline_data: { mime_type: mimeType, data: base64 } }
+                                    ]
+                                }],
+                                generationConfig: { responseMimeType: 'application/json' }
+                            })
+                        });
+                        const payload = await res.json().catch(() => ({}));
+                        if (!res.ok) continue;
+                        const txt = payload?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+                        const parsed = JSON.parse(txt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim());
+                        if (numOrNull(parsed.odometer) > 0) { odo = Math.round(Number(parsed.odometer)); break; }
+                    }
+                } catch (e) { console.warn('Gemini ODO scan fallback:', e); }
+            }
+            if (!odo) {
+                const Tesseract = await loadTesseract();
+                const url = URL.createObjectURL(file);
+                try {
+                    const res = await Tesseract.recognize(url, 'eng');
+                    const txt = (res && res.data && res.data.text) || '';
+                    const m = txt.match(/(?:ODO|Odometer|Mileage|Total)\s*[:\-]?\s*(\d{1,3}(?:[,\s]\d{3})+|\d{3,6})\s*(?:km)?/i) ||
+                        txt.match(/\b(\d{1,3},\d{3}|\d{4,6})\s*km\b/i);
+                    if (m) odo = parseInt(m[1].replace(/[,\s]/g, ''), 10);
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
+            }
+            if (odo && odo > 0) {
+                $('quickOdoVal').value = odo;
+                toast(`Odometer detected: ${odo.toLocaleString()} km — tap Save.`);
+            } else {
+                toast('Could not find odometer km in this image.');
+            }
+        } catch (err) {
+            toast('Could not scan odometer image.');
+        } finally {
+            btn.disabled = false;
+            $('odoPhotoFile').value = '';
+        }
+    }
+
+    $('toggleQuickOdoBtn').addEventListener('click', () => {
+        const panel = $('quickOdoPanel');
+        const opening = panel.classList.contains('hidden');
+        panel.classList.toggle('hidden');
+        if (opening) {
+            resetQuickOdoDate();
+            renderOdoLogList();
+            $('quickOdoVal').focus();
+        }
+    });
+    $('saveQuickOdoBtn').addEventListener('click', saveQuickOdo);
+    $('scanOdoBtn').addEventListener('click', () => $('odoPhotoFile').click());
+    $('odoPhotoFile').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) scanOdoImage(f);
+    });
+    resetQuickOdoDate();
 </script>
 
 </body>
