@@ -2911,11 +2911,18 @@
     // Detect Android TWA / installed standalone mode
     function isAndroidTwa() {
         try {
-            if (new URLSearchParams(window.location.search).get('source') === 'twa') {
+            if (new URLSearchParams(window.location.search).get('source') === 'twa' ||
+                document.referrer.startsWith('android-app://')) {
                 sessionStorage.setItem('b10_twa', '1');
+                localStorage.setItem('b10_twa', '1');
                 return true;
             }
             if (sessionStorage.getItem('b10_twa') === '1') return true;
+            if (localStorage.getItem('b10_twa') === '1' &&
+                window.matchMedia('(display-mode: standalone)').matches &&
+                /Android/i.test(navigator.userAgent)) {
+                return true;
+            }
         } catch (e) {}
         return document.referrer.startsWith('android-app://');
     }
