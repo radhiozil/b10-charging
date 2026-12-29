@@ -1,4 +1,4 @@
-const CACHE_NAME = 'b10-charging-light-v5';
+const CACHE_NAME = 'b10-charging-light-v6';
 const SHARE_CACHE = 'b10-shared-receipt';
 const SHARE_KEY = './__shared_receipt__';
 
@@ -14,7 +14,8 @@ const STATIC_CDN_HOSTS = new Set([
   'cdn.jsdelivr.net',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
-  'www.gstatic.com'
+  'www.gstatic.com',
+  'tessdata.projectnaptha.com'
 ]);
 
 self.addEventListener('install', (event) => {

@@ -1283,20 +1283,28 @@
             </div>
             <div class="card" id="geminiSettingsCard">
                 <div class="card-header" style="margin-bottom: 0.35rem;">
-                    <div class="card-title">AI Receipt Scanner</div>
-                    <span id="geminiStatusBadge" class="account-badge pending">Not set</span>
+                    <div class="card-title">Receipt Scanner</div>
+                    <span id="geminiStatusBadge" class="account-badge">Offline OCR</span>
                 </div>
-                <p>Auto-fill sessions from charging screenshots (Home wallbox, JomCharge Infineon, ChargEV, ChargeSini, Gentari, etc.). Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color: var(--accent-green); font-weight: 700;">aistudio.google.com/apikey</a>. Saved privately to your account.</p>
+                <p>Auto-fills sessions from screenshots (Home wallbox, JomCharge Infineon, ChargEV, ChargeSini, etc.). In <b>Auto</b> mode it uses Gemini AI when available and automatically falls back to free <b>On-Device OCR</b> if Gemini is busy or offline.</p>
                 <div class="form-stack" style="margin-top: 0.85rem;">
                     <div class="form-group">
-                        <label for="geminiKey">Gemini API key</label>
+                        <label for="scanEngine">Scanner mode</label>
+                        <select id="scanEngine">
+                            <option value="auto">Auto: Gemini AI + Offline OCR fallback (Recommended)</option>
+                            <option value="ocr">On-Device OCR only (Free, offline, no API key)</option>
+                            <option value="gemini">Gemini Vision AI only</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="geminiKey">Gemini API key (optional — for AI mode)</label>
                         <div class="key-input-row">
                             <input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off" spellcheck="false">
                             <button type="button" id="toggleKeyVisBtn" class="link-btn">Show</button>
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="geminiModel">Vision model</label>
+                        <label for="geminiModel">Preferred Gemini model</label>
                         <select id="geminiModel">
                             <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Recommended)</option>
                             <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
@@ -1306,7 +1314,7 @@
                     </div>
                 </div>
                 <div class="form-row-2" style="margin-top: 0.85rem;">
-                    <button type="button" id="saveGeminiBtn" class="btn" style="margin-top: 0;">Save key</button>
+                    <button type="button" id="saveGeminiBtn" class="btn" style="margin-top: 0;">Save scanner</button>
                     <button type="button" id="testGeminiBtn" class="btn btn-secondary" style="margin-top: 0;">Test key</button>
                 </div>
             </div>
@@ -2973,6 +2981,7 @@
     /* ---------- AI Receipt Scanner (Gemini Vision) ---------- */
     const GEMINI_LS_KEY = 'b10_gemini_key';
     const GEMINI_LS_MODEL = 'b10_gemini_model';
+    const GEMINI_LS_ENGINE = 'b10_scan_engine';
     const SHARE_CACHE = 'b10-shared-receipt';
     const SHARE_KEY = './__shared_receipt__';
     let scanThumbUrl = null;
@@ -2982,6 +2991,14 @@
         const fromPrefs = (prefs && prefs.geminiKey) ? String(prefs.geminiKey).trim() : '';
         if (fromPrefs) return fromPrefs;
         try { return (localStorage.getItem(GEMINI_LS_KEY) || '').trim(); } catch (e) { return ''; }
+    }
+    function getScanEngine() {
+        const fromPrefs = (prefs && prefs.scanEngine) ? String(prefs.scanEngine).trim() : '';
+        if (['auto', 'ocr', 'gemini'].includes(fromPrefs)) return fromPrefs;
+        try {
+            const v = (localStorage.getItem(GEMINI_LS_ENGINE) || 'auto').trim();
+            return ['auto', 'ocr', 'gemini'].includes(v) ? v : 'auto';
+        } catch (e) { return 'auto'; }
     }
     const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
     const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-helium'];
@@ -3001,29 +3018,42 @@
     function syncGeminiSettingsUI() {
         const keyInput = $('geminiKey');
         const modelSel = $('geminiModel');
+        const engineSel = $('scanEngine');
         if (!keyInput || !modelSel) return;
         const active = document.activeElement;
         if (active !== keyInput) keyInput.value = getGeminiKey();
         if (active !== modelSel) modelSel.value = getGeminiModel();
+        if (engineSel && active !== engineSel) engineSel.value = getScanEngine();
         const badge = $('geminiStatusBadge');
         if (badge) {
+            const eng = getScanEngine();
             const hasKey = Boolean(getGeminiKey());
-            badge.textContent = hasKey ? 'Ready' : 'Not set';
-            badge.classList.toggle('pending', !hasKey);
+            if (eng === 'ocr') {
+                badge.textContent = 'Offline OCR';
+                badge.classList.remove('pending');
+            } else if (hasKey) {
+                badge.textContent = eng === 'auto' ? 'Hybrid Ready' : 'AI Ready';
+                badge.classList.remove('pending');
+            } else {
+                badge.textContent = eng === 'auto' ? 'Offline OCR' : 'Key needed';
+                badge.classList.toggle('pending', eng === 'gemini');
+            }
         }
     }
 
     async function saveGeminiSettings() {
         const key = $('geminiKey').value.trim();
         const model = normalizeGeminiModel($('geminiModel').value);
+        const scanEngine = $('scanEngine') ? $('scanEngine').value : 'auto';
         try {
             if (key) localStorage.setItem(GEMINI_LS_KEY, key);
             else localStorage.removeItem(GEMINI_LS_KEY);
             localStorage.setItem(GEMINI_LS_MODEL, model);
+            localStorage.setItem(GEMINI_LS_ENGINE, scanEngine);
         } catch (e) {}
         if (auth.currentUser) {
             try {
-                await setDoc(prefsRef(), { geminiKey: key, geminiModel: model }, { merge: true });
+                await setDoc(prefsRef(), { geminiKey: key, geminiModel: model, scanEngine }, { merge: true });
             } catch (err) {
                 console.error(err);
                 toast('Saved on this device (cloud sync failed).');
@@ -3033,7 +3063,7 @@
         }
         $('scanSetupNotice').classList.add('hidden');
         syncGeminiSettingsUI();
-        toast(key ? 'Gemini API key saved.' : 'Gemini API key cleared.');
+        toast('Receipt scanner settings saved.');
     }
 
     async function testGeminiKey() {
@@ -3062,7 +3092,9 @@
                     return;
                 }
                 lastMsg = (data.error && data.error.message) || `HTTP ${res.status}`;
-                if (res.status === 404 || /not found|unsupported|no longer available|deprecated/i.test(lastMsg)) continue;
+                const retryable = [404, 429, 500, 502, 503, 504].includes(res.status) ||
+                    /not found|unsupported|no longer available|deprecated|high demand|overloaded|unavailable|quota|rate limit|resource exhausted/i.test(lastMsg);
+                if (retryable) continue;
                 break;
             }
             toast('Key test failed: ' + lastMsg);
@@ -3201,7 +3233,9 @@
             if (!res.ok) {
                 const msg = (payload.error && payload.error.message) || `HTTP ${res.status}`;
                 lastErr = new Error(msg);
-                if (res.status === 404 || /not found|unsupported|no longer available|deprecated/i.test(msg)) continue;
+                const retryable = [404, 429, 500, 502, 503, 504].includes(res.status) ||
+                    /not found|unsupported|no longer available|deprecated|high demand|overloaded|unavailable|quota|rate limit|resource exhausted/i.test(msg);
+                if (retryable) continue;
                 throw lastErr;
             }
             const text = payload?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
@@ -3352,38 +3386,224 @@
 
         showScanStrip({
             state: warnings.length ? 'warn' : 'ok',
-            title: `Filled: ${label}`,
+            title: `Filled: ${label}${d._engine ? ` (${d._engine})` : ''}`,
             detail: warnings.length ? `${warnings.join(' \u00b7 ')}` : baseDetail
         });
     }
 
+    /* ---------- On-Device OCR Fallback (Tesseract.js) ---------- */
+    let tesseractPromise = null;
+    function loadTesseract() {
+        if (window.Tesseract) return Promise.resolve(window.Tesseract);
+        if (!tesseractPromise) {
+            tesseractPromise = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+                s.async = true;
+                s.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR library unavailable'));
+                s.onerror = () => { tesseractPromise = null; reject(new Error('Could not load offline OCR engine')); };
+                document.head.appendChild(s);
+            });
+        }
+        return tesseractPromise;
+    }
+
+    function to24hTime(h, m, ap) {
+        let hh = parseInt(h, 10), mm = parseInt(m, 10);
+        if (isNaN(hh) || isNaN(mm) || mm > 59) return null;
+        if (ap) {
+            const up = ap.toUpperCase();
+            if (up === 'PM' && hh < 12) hh += 12;
+            if (up === 'AM' && hh === 12) hh = 0;
+        }
+        if (hh > 23) return null;
+        return `${pad(hh)}:${pad(mm)}`;
+    }
+
+    function parseOcrReceiptText(rawText) {
+        const MON_MAP = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', sept:'09', oct:'10', nov:'11', dec:'12' };
+        const text = String(rawText || '').replace(/\r/g, '');
+        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+        const bodyLines = lines.filter((l, i) => !(i === 0 && /^\d{1,2}:\d{2}\b/.test(l) && /%/.test(l)));
+        const body = bodyLines.join('\n');
+
+        let date = null, m;
+        if ((m = body.match(/\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b/))) {
+            date = `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+        } else if ((m = body.match(/\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b/))) {
+            date = `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+        } else if ((m = body.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+(20\d{2})\b/i))) {
+            date = `${m[3]}-${MON_MAP[m[2].toLowerCase().slice(0, 3)]}-${pad(m[1])}`;
+        }
+
+        let durationMinutes = null;
+        if ((m = body.match(/Duration\s*[:\-]?\s*(\d{1,2}):(\d{2}):(\d{2})/i))) {
+            durationMinutes = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt(m[3], 10) / 60;
+        } else {
+            const hm = body.match(/\b(\d{1,2})\s*h(?:r|rs|our|ours)?\s*(\d{1,2})\s*m(?:in|ins)?(?:\s+(\d{1,2})\s*s(?:ec|ecs)?)?/i);
+            const ms = body.match(/\b(\d{1,3})\s*min(?:s)?(?:\s+(\d{1,2})\s*sec(?:s)?)?/i);
+            if (hm) durationMinutes = parseInt(hm[1], 10) * 60 + parseInt(hm[2], 10) + (hm[3] ? parseInt(hm[3], 10) / 60 : 0);
+            else if (ms) durationMinutes = parseInt(ms[1], 10) + (ms[2] ? parseInt(ms[2], 10) / 60 : 0);
+        }
+
+        let startTime = null, endTime = null;
+        const dateTimeRe = /(?:20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+20\d{2})\s*,?\s*(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(AM|PM)?/i;
+        if ((m = body.match(dateTimeRe))) {
+            startTime = to24hTime(m[1], m[2], m[3]);
+        }
+        const ampmMatches = [...body.matchAll(/\b(\d{1,2})[:.](\d{2})\s*(AM|PM)\b/gi)]
+            .map(x => to24hTime(x[1], x[2], x[3])).filter(Boolean);
+        if (!startTime && ampmMatches.length >= 2) {
+            startTime = ampmMatches[0];
+            endTime = ampmMatches[1];
+        } else if (!startTime && ampmMatches.length === 1) {
+            if (/Start[\s\S]{0,40}End/i.test(body) && durationMinutes > 0) {
+                endTime = ampmMatches[0];
+                startTime = addMinutesToTime(endTime, -durationMinutes);
+            } else {
+                startTime = ampmMatches[0];
+            }
+        }
+        if (!endTime && startTime && durationMinutes > 0) {
+            endTime = addMinutesToTime(startTime, durationMinutes);
+        }
+
+        let kwh = null;
+        if ((m = body.match(/(\d+(?:\.\d+)?)\s*kWh\b/i))) {
+            kwh = parseFloat(m[1]);
+        } else if (/\bKWH\b/i.test(body)) {
+            const idx = bodyLines.findIndex(l => /\bKWH\b/i.test(l));
+            if (idx > 0) {
+                const prevNums = [...bodyLines[idx - 1].matchAll(/(\d+\.\d{1,3})\b/g)].map(x => parseFloat(x[1]));
+                if (prevNums.length) kwh = prevNums[prevNums.length - 1];
+            }
+        }
+
+        let totalRm = null;
+        const rmMatches = [
+            ...[...body.matchAll(/(?:RM|MYR)\s*(\d+(?:\.\d{1,2})?)\b/gi)].map(x => parseFloat(x[1])),
+            ...[...body.matchAll(/\b(\d+\.\d{2})\s*(?:RM|MYR)\b/gi)].map(x => parseFloat(x[1]))
+        ].filter(v => !isNaN(v) && v > 0);
+        if (rmMatches.length) {
+            totalRm = rmMatches[rmMatches.length - 1];
+        } else if (/chargEV/i.test(body) && (m = body.match(/\b(\d+\.\d{2})\s*(?:rv|rm|r[mn])\b/i))) {
+            totalRm = parseFloat(m[1]);
+        }
+
+        let chargerPowerKw = null;
+        if ((m = body.match(/(?:Charger\s*Port\s*kW|Power|Rating)\s*[:\-]?\s*(\d{1,3})\s*kW\b/i)) || (m = body.match(/\b(\d{2,3})\s*kW\b/i))) {
+            chargerPowerKw = parseInt(m[1], 10);
+        }
+        let portType = null;
+        if (/\bCCS\s*2?\b/i.test(body)) portType = 'CCS2';
+        else if (/\bCHAdeMO\b/i.test(body)) portType = 'CHAdeMO';
+        else if (/\bType\s*2\b/i.test(body)) portType = 'Type 2';
+
+        let cpo = null, location = null, chargerCategory = 'outside_ac';
+        if (/\bInfineon\b/i.test(body)) {
+            location = 'Infineon Technologies, Melaka';
+            cpo = 'JomCharge';
+            chargerCategory = 'office_ac';
+        } else if (/\bGun\s*[AB12]\b/i.test(body) && !/(chargEV|gentari|jomcharge|chargesini|shell|tnb|ccs2)/i.test(body)) {
+            chargerCategory = 'home_wallbox';
+        } else {
+            if (/chargesini/i.test(body)) cpo = 'Charge Sini';
+            else if (/chargev|chargeev/i.test(body)) cpo = 'ChargEV';
+            else if (/gentari/i.test(body)) cpo = 'Gentari';
+            else if (/jomcharge/i.test(body)) cpo = 'JomCharge';
+            else if (/shell\s*recharge/i.test(body)) cpo = 'Shell Recharge';
+            else if (/tnb\s*electron/i.test(body)) cpo = 'TNB Electron';
+            else if (/dc\s*handal|handal\s*green/i.test(body)) cpo = 'Handal Green Mobility';
+            else if (/parkeasy|pixelbyte/i.test(body)) cpo = 'Pixelbyte (ParkEasy)';
+            else if (/tesla/i.test(body)) cpo = 'Tesla Supercharger';
+            else if (/CHARGING\s+SUMMARY[\s\S]{0,140}Energy\s+Delivered/i.test(body)) cpo = 'JomCharge';
+
+            const avgKw = (kwh > 0 && durationMinutes > 0) ? (kwh / (durationMinutes / 60)) : null;
+            const isDc = portType === 'CCS2' || portType === 'CHAdeMO' || (chargerPowerKw !== null && chargerPowerKw >= 25) || (avgKw !== null && avgKw > 22);
+            chargerCategory = isDc ? 'outside_dc' : 'outside_ac';
+        }
+
+        return {
+            date,
+            startTime,
+            endTime,
+            durationMinutes: durationMinutes ? Number(durationMinutes.toFixed(1)) : null,
+            kwh,
+            totalRm,
+            rateRm: null,
+            chargerPowerKw,
+            portType,
+            cpo,
+            location,
+            chargerCategory,
+            socBefore: null,
+            socAfter: null,
+            odometer: null,
+            _engine: 'Offline OCR'
+        };
+    }
+
+    async function runOnDeviceOcr(file) {
+        const Tesseract = await loadTesseract();
+        const url = URL.createObjectURL(file);
+        try {
+            const res = await Tesseract.recognize(url, 'eng');
+            const parsed = parseOcrReceiptText(res && res.data ? res.data.text : '');
+            if (!parsed.kwh && !parsed.totalRm && !parsed.date) {
+                throw new Error('Could not find charging details in this screenshot.');
+            }
+            return parsed;
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
     async function scanReceiptFile(file) {
         if (!file) return;
+        const engine = getScanEngine();
         const apiKey = getGeminiKey();
-        if (!apiKey) {
+        if (engine === 'gemini' && !apiKey) {
             $('scanSetupNotice').classList.remove('hidden');
-            toast('Add your free Gemini API key in Settings first.');
+            toast('Add your Gemini API key in Settings, or switch Scanner mode to Auto / Offline OCR.');
             return;
         }
         $('scanSetupNotice').classList.add('hidden');
         const thumbUrl = URL.createObjectURL(file);
+        const useGeminiFirst = (engine === 'gemini') || (engine === 'auto' && Boolean(apiKey));
         showScanStrip({
             state: 'loading',
-            title: 'Reading receipt...',
-            detail: 'Extracting date, energy, rate & charger info',
+            title: useGeminiFirst ? 'Reading receipt...' : 'Scanning on device...',
+            detail: useGeminiFirst ? 'Extracting date, energy, rate & charger info' : 'Running offline OCR on your phone',
             thumbUrl
         });
         $('scanReceiptBtn').disabled = true;
         try {
-            const { base64, mimeType } = await compressReceiptImage(file);
-            const parsed = await callGeminiVision(base64, mimeType, apiKey);
+            let parsed = null;
+            if (useGeminiFirst) {
+                try {
+                    const { base64, mimeType } = await compressReceiptImage(file);
+                    parsed = await callGeminiVision(base64, mimeType, apiKey);
+                    parsed._engine = 'Gemini AI';
+                } catch (gemErr) {
+                    console.warn('Gemini vision failed:', gemErr);
+                    if (engine === 'gemini') throw gemErr;
+                    showScanStrip({
+                        state: 'loading',
+                        title: 'AI busy — using offline OCR...',
+                        detail: 'Reading receipt locally on your device'
+                    });
+                    parsed = await runOnDeviceOcr(file);
+                }
+            } else {
+                parsed = await runOnDeviceOcr(file);
+            }
             applyReceiptData(parsed);
         } catch (err) {
             console.error(err);
             showScanStrip({
                 state: 'err',
                 title: 'Could not read receipt',
-                detail: err && err.message ? err.message : 'Try another screenshot or check your Gemini API key.'
+                detail: err && err.message ? err.message : 'Try another screenshot or adjust Scanner mode in Settings.'
             });
         } finally {
             $('scanReceiptBtn').disabled = false;
@@ -3416,7 +3636,7 @@
     }
 
     $('scanReceiptBtn').addEventListener('click', () => {
-        if (!getGeminiKey()) {
+        if (getScanEngine() === 'gemini' && !getGeminiKey()) {
             $('scanSetupNotice').classList.remove('hidden');
             return;
         }
